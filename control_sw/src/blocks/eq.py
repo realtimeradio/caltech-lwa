@@ -30,7 +30,80 @@ class Eq(Block):
         super(Eq, self).__init__(host, name, logger)
         self.n_streams = n_streams
         self.n_coeffs = n_coeffs
+        self.n_cores = self.n_coeffs // 16
         self._stream_size = struct.calcsize(self._FORMAT)*self.n_coeffs
+
+    def enable_dither(self):
+        """
+        Enable addition of a dithering signal
+        to data after scaling, but before requantizing.
+
+        """
+        for i in range(self.n_cores):
+            self.write_int('core%d_dither_en' % i, 1)
+
+    def disable_dither(self):
+        """
+        Disable addition of a dithering signal
+        to data after scaling, but before requantizing.
+
+        """
+        for i in range(self.n_cores):
+            self.write_int('core%d_dither_en' % i, 0)
+
+    def dither_is_enabled(self, core):
+        """
+        True if dither is enabled on specified core. Else False.
+
+        :param core: Which of the `self.n_streams // 16` cores to read.
+        :type core: int
+
+        :return: Enablement flag
+        :rtype: bool
+
+        """
+        assert core < self.n_cores
+        return bool(self.read_int('core%d_dither_en' % core)
+
+    def dither_is_enabled_per_core(self):
+        """
+        Return a list of bools, indicating if dither is enabled
+        for each core.
+
+        :return: ``[dither_is_enabled(core) for core in cores]``
+        :rtype: list of bool
+
+        """
+        return [self.dither_is_enabled(core) for core in range(self.n_cores)]
+
+    def set_dither_seed(self, core, seed):
+        """
+        Set the seed of the dither block, which is loaded on the next sync.
+
+        :param core: Which of the `self.n_streams // 16` cores to load.
+        :type core: int
+
+        :param seed: Seed to load.
+        :type seed: int
+
+        """
+        assert core < self.n_cores
+        self.write_int('core%d_dither_seed' % core, seed)
+
+    def get_dither_seed(self, core, seed):
+        """
+        Get the seed of the dither block, which is loaded on the next sync.
+
+        :param core: Which of the `self.n_streams // 16` cores to read.
+        :type core: int
+
+        :return: Seed register contents. This will only have been loaded if
+            a sync was issued after it was set.
+        :rtype: int
+
+        """
+        assert core < self.n_cores
+        return self.read_uint('core%d_dither_seed' % core, seed)
 
     def set_coeffs(self, stream, coeffs):
         """
@@ -138,6 +211,7 @@ class Eq(Block):
             - binary_point: Binary point position of coefficients
             - coefficients<``n``>: The currently loaded, integer-valued coefficients
               for ADC stream ``n``.
+            - dither_enabled: List of bools indicating that dithering is enabled for a given core.
 
         :return: (status_dict, flags_dict) tuple. `status_dict` is a dictionary of
             status key-value pairs. flags_dict is
@@ -155,6 +229,7 @@ class Eq(Block):
             assert bp == self._BP, "Software hardcoded for all coefficient BPs the same"
         stats['binary_point'] = self._BP
         stats['width'] = self._WIDTH
+        stats['dither_enabled'] = dither_is_enabled_per_core()
         return stats, flags
 
     def initialize(self, read_only=False):
