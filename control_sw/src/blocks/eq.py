@@ -229,7 +229,7 @@ class Eq(Block):
             assert bp == self._BP, "Software hardcoded for all coefficient BPs the same"
         stats['binary_point'] = self._BP
         stats['width'] = self._WIDTH
-        stats['dither_enabled'] = dither_is_enabled_per_core()
+        stats['dither_enabled'] = self.dither_is_enabled_per_core()
         return stats, flags
 
     def initialize(self, read_only=False):
