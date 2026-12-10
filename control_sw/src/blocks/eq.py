@@ -30,7 +30,7 @@ class Eq(Block):
         super(Eq, self).__init__(host, name, logger)
         self.n_streams = n_streams
         self.n_coeffs = n_coeffs
-        self.n_cores = self.n_coeffs // 16
+        self.n_cores = self.n_streams // 16
         self._stream_size = struct.calcsize(self._FORMAT)*self.n_coeffs
 
     def enable_dither(self):
@@ -63,7 +63,7 @@ class Eq(Block):
 
         """
         assert core < self.n_cores
-        return bool(self.read_int('core%d_dither_en' % core)
+        return bool(self.read_int('core%d_dither_en' % core))
 
     def dither_is_enabled_per_core(self):
         """
