@@ -880,7 +880,7 @@ class Snap2FengineEtcd(Snap2Fengine):
     :type logger: logging.Logger
 
     """
-    def __init__(self, host, logger=None, etcdhost="etcdv3service.sas.pvt"):
+    def __init__(self, host, logger=None, etcdhost="etcdv3.sas.pvt"):
         self.hostname = host #: hostname of the F-Engine's host SNAP2 board
         #: Python Logger instance
         self.logger = logger or helpers.add_default_log_handlers(logging.getLogger(__name__ + ":%s" % (host)))

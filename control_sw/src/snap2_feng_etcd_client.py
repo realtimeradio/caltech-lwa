@@ -34,7 +34,7 @@ class Snap2FengineEtcdControl():
     :param noetcd: bool
 
     """
-    def __init__(self, etcdhost="etcdv3service.sas.pvt", logger=None, noetcd=False):
+    def __init__(self, etcdhost="etcdv3.sas.pvt", logger=None, noetcd=False):
         if logger is None:
             self.logger = logging.getLogger("Snap2FengineEtcd")
             stderr_handler = logging.StreamHandler(sys.stderr)
@@ -312,7 +312,7 @@ class Snap2FengineEtcdService():
 
     """
 
-    def __init__(self, fhost, fid, etcdhost="etcdv3service.sas.pvt", etcdport=2379, logger=None):
+    def __init__(self, fhost, fid, etcdhost="etcdv3.sas.pvt", etcdport=2379, logger=None):
         self.fhost = fhost
         self.fid = fid
         #: Set trigger to stop polling
