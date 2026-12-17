@@ -106,7 +106,11 @@ fengines:
          1930.5625 , 1930.5625]
     chans_per_packet: 96
     # Enable dithering prior to 4-bit requantization. Defaults to true if omitted.
+    # If false, the dither amplitude is set to 0, regardless of eq_dither_amp.
     eq_dithering_enable: true
+    # Dither amplitude, 0 to 255. Dither RMS is approximately eq_dither_amp / 32 LSBs
+    # of the 4-bit output. Defaults to 4 if omitted.
+    eq_dither_amp: 4
     snap01:
         ants: [0, 32]
         gbe: '10.41.0.101'

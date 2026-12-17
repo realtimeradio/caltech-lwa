@@ -587,6 +587,12 @@ Entries in the ``stats`` dictionary are shown below
     |                 |                        |        | interpretted with all bits above   |
     |                 |                        |        | the binary point)                  |
     +-----------------+------------------------+--------+------------------------------------+
+    | eq              | dither_amp             | list   | The dither amplitude of each EQ    |
+    |                 |                        |        | core. 0 if dithering is disabled   |
+    +-----------------+------------------------+--------+------------------------------------+
+    | eq              | dither_seed            | list   | The dither seed register contents  |
+    |                 |                        |        | of each EQ core                    |
+    +-----------------+------------------------+--------+------------------------------------+
     | eq_tvg          | tvg_enabled            | bool   | True if the post- FFT test vector  |
     |                 |                        |        | generator is enabled. False        |
     |                 |                        |        | otherwise.                         |

@@ -26,6 +26,8 @@ class Eq(Block):
     _WIDTH = 16 #: Coefficient bit width
     _BP = 2     #: Coefficient binary point position
     _FORMAT = 'H'#'L' 
+    DITHER_AMP_MAX = 2**8 - 1 #: Maximum value of the dither amplitude registers
+    DEFAULT_DITHER_AMP = 4    #: Default dither amplitude. Equivalent to the fixed amplitude of v7.7 firmware
     def __init__(self, host, name, n_streams=64, n_coeffs=2**9, logger=None):
         super(Eq, self).__init__(host, name, logger)
         self.n_streams = n_streams
@@ -33,48 +35,39 @@ class Eq(Block):
         self.n_cores = self.n_streams // 16
         self._stream_size = struct.calcsize(self._FORMAT)*self.n_coeffs
 
-    def enable_dither(self):
+    def set_dither_amp(self, core, amp):
         """
-        Enable addition of a dithering signal
+        Set the amplitude of the dithering signal which is added
         to data after scaling, but before requantizing.
 
-        """
-        for i in range(self.n_cores):
-            self.write_int('core%d_dither_en' % i, 1)
+        :param core: Which of the `self.n_streams // 16` cores to set.
+        :type core: int
 
-    def disable_dither(self):
-        """
-        Disable addition of a dithering signal
-        to data after scaling, but before requantizing.
+        :param amp: Amplitude, in the range 0 to 255. The firmware multiplies a
+            Gaussian noise signal, with an RMS of approximately 1, by ``amp / 256``.
+            The dither RMS is thus approximately ``amp / 32`` LSBs of the 4-bit EQ
+            output. An amplitude of 0 disables dithering.
+        :type amp: int
 
         """
-        for i in range(self.n_cores):
-            self.write_int('core%d_dither_en' % i, 0)
+        assert core < self.n_cores
+        assert amp == int(amp) and 0 <= amp <= self.DITHER_AMP_MAX, \
+            "Dither amplitude must be an integer in the range 0 to %d" % self.DITHER_AMP_MAX
+        self.write_int('core%d_dither_amp' % core, int(amp))
 
-    def dither_is_enabled(self, core):
+    def get_dither_amp(self, core):
         """
-        True if dither is enabled on specified core. Else False.
+        Get the currently loaded dither amplitude.
 
         :param core: Which of the `self.n_streams // 16` cores to read.
         :type core: int
 
-        :return: Enablement flag
-        :rtype: bool
+        :return: Dither amplitude. See ``set_dither_amp``.
+        :rtype: int
 
         """
         assert core < self.n_cores
-        return bool(self.read_int('core%d_dither_en' % core))
-
-    def dither_is_enabled_per_core(self):
-        """
-        Return a list of bools, indicating if dither is enabled
-        for each core.
-
-        :return: ``[dither_is_enabled(core) for core in cores]``
-        :rtype: list of bool
-
-        """
-        return [self.dither_is_enabled(core) for core in range(self.n_cores)]
+        return self.read_uint('core%d_dither_amp' % core)
 
     def set_dither_seed(self, core, seed):
         """
@@ -211,7 +204,7 @@ class Eq(Block):
             - binary_point: Binary point position of coefficients
             - coefficients<``n``>: The currently loaded, integer-valued coefficients
               for ADC stream ``n``.
-            - dither_enabled: List of bools indicating that dithering is enabled for a given core.
+            - dither_amp: List of dither amplitudes, one per core. 0 means dithering is disabled.
             - dither_seed: List of seed register contents, one per core. A newly written
               seed is not used by the firmware until the next sync.
 
@@ -231,7 +224,7 @@ class Eq(Block):
             assert bp == self._BP, "Software hardcoded for all coefficient BPs the same"
         stats['binary_point'] = self._BP
         stats['width'] = self._WIDTH
-        stats['dither_enabled'] = self.dither_is_enabled_per_core()
+        stats['dither_amp'] = [self.get_dither_amp(core) for core in range(self.n_cores)]
         stats['dither_seed'] = [self.get_dither_seed(core) for core in range(self.n_cores)]
         return stats, flags
 
