@@ -514,6 +514,7 @@ class Snap2Fengine():
             if eq_coeffs is not None:
                 if not isinstance(eq_coeffs, list):
                     eq_coeffs = [eq_coeffs] * self.eq.n_coeffs
+            eq_dithering_enable = conf['fengines'].get('eq_dithering_enable', True)
             # nant_tot sets the total number of antennas for the entire
             # system  if the key is not provided a value will be determined
             # from counting all of the SNAP2 host configuration entries
@@ -537,6 +538,11 @@ class Snap2Fengine():
             macs = conf['xengines']['arp']
             source_ip = localconf['gbe']
             source_port = localconf['source_port']
+            # If no dither seed is provided, use the lower 24 bits of the board's
+            # 40GbE IP address, which is necessarily different for each board
+            eq_dither_seed = localconf.get('eq_dither_seed', None)
+            if eq_dither_seed is None:
+                eq_dither_seed = struct.unpack('>I', socket.inet_aton(source_ip))[0] & 0xffffff
 
             dests = []
             for xeng, chans in conf['xengines']['chans'].items():
@@ -568,6 +574,8 @@ class Snap2Fengine():
             source_ip = source_ip,
             source_port = source_port,
             dests = dests,
+            enable_eq_dither = eq_dithering_enable,
+            eq_dither_seed = eq_dither_seed,
             )
 
 
@@ -576,7 +584,8 @@ class Snap2Fengine():
                    enable_eth=True, fft_shift=None, eq_coeffs=None,
                    chans_per_packet=96, first_stand_index=0, nstand=32,
                    nstand_tot=32, macs={}, source_ip='10.41.0.101',
-                   source_port=10000, dests=[]):
+                   source_port=10000, dests=[], enable_eq_dither=True,
+                   eq_dither_seed=0):
         """
         Completely configure a SNAP2 F-engine from scratch.
 
@@ -665,9 +674,21 @@ class Snap2Fengine():
                 ``nchans`` should be a multiple of ``chans_per_packet``.
         :type dests: List of dict
 
+        :param enable_eq_dither: If True, enable dithering prior to EQ requantization.
+            If False, disable it.
+        :type enable_eq_dither: bool
+
+        :param eq_dither_seed: 24-bit base value from which the seeds of the EQ dither
+            generators are derived. The generator in EQ core ``n`` is given the seed
+            ``((n + 1) << 24) + eq_dither_seed``. Different boards should use different
+            values, so that their dither signals are not identical.
+        :type eq_dither_seed: int
+
         :return: True
 
         """
+        assert 0 <= eq_dither_seed < 2**24, \
+            "eq_dither_seed needs to be in the range 0 to 2**24 - 1"
         if program:
             assert adc_clocksource in (0, 1), \
                 "adc_clocksource needs to be either 0 or 1"
@@ -716,6 +737,19 @@ class Snap2Fengine():
             self.logger.info('Setting EQ coefficients')
             for i in range(self.eq.n_streams):
                 self.eq.set_coeffs(i, eq_coeffs)
+
+        # Seeds are loaded by the firmware on the next sync.
+        # Use (core + 1) in the upper bits because a seed of 0 would lock up the
+        # firmware's seed-expanding LFSR.
+        self.logger.info('Setting EQ dither seeds with base 0x%.6x' % eq_dither_seed)
+        for core in range(self.eq.n_cores):
+            self.eq.set_dither_seed(core, ((core + 1) << 24) + eq_dither_seed)
+        if enable_eq_dither:
+            self.logger.info('Enabling EQ dithering')
+            self.eq.enable_dither()
+        else:
+            self.logger.info('Disabling EQ dithering')
+            self.eq.disable_dither()
 
         if test_vectors:
             self.logger.info('Enabling EQ TVGs...')

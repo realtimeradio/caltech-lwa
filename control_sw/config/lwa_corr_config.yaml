@@ -105,10 +105,16 @@ fengines:
          1930.5625 , 1930.5625 , 1930.5625 , 1930.5625 , 1930.5625 ,
          1930.5625 , 1930.5625]
     chans_per_packet: 96
+    # Enable dithering prior to 4-bit requantization. Defaults to true if omitted.
+    eq_dithering_enable: true
     snap01:
         ants: [0, 32]
         gbe: '10.41.0.101'
         source_port: 10000
+        # Optional, for any board: base seed for the EQ dither generators.
+        # Must be in the range 0 to 2**24 - 1, and different for every board.
+        # Defaults to the lower 24 bits of the board's gbe IP address.
+        #eq_dither_seed: 1
     snap02:
         ants: [32, 64]
         gbe: '10.41.0.102'

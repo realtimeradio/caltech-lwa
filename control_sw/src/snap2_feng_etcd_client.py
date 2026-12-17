@@ -620,7 +620,9 @@ class Snap2FengineEtcdService():
         try:
             stats, flags = self.feng.get_status_all()
             # Remove EQ coefficients which are large
-            stats.pop('eq', None)
+            if 'eq' in stats:
+                stats['eq'] = {k: v for k, v in stats['eq'].items()
+                               if not k.startswith('coefficients')}
             t = datetime.datetime.utcnow().astimezone().isoformat()
             etcd_dict = {
                     "stats": stats,

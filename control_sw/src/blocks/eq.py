@@ -90,7 +90,7 @@ class Eq(Block):
         assert core < self.n_cores
         self.write_int('core%d_dither_seed' % core, seed)
 
-    def get_dither_seed(self, core, seed):
+    def get_dither_seed(self, core):
         """
         Get the seed of the dither block, which is loaded on the next sync.
 
@@ -103,7 +103,7 @@ class Eq(Block):
 
         """
         assert core < self.n_cores
-        return self.read_uint('core%d_dither_seed' % core, seed)
+        return self.read_uint('core%d_dither_seed' % core)
 
     def set_coeffs(self, stream, coeffs):
         """
@@ -212,6 +212,8 @@ class Eq(Block):
             - coefficients<``n``>: The currently loaded, integer-valued coefficients
               for ADC stream ``n``.
             - dither_enabled: List of bools indicating that dithering is enabled for a given core.
+            - dither_seed: List of seed register contents, one per core. A newly written
+              seed is not used by the firmware until the next sync.
 
         :return: (status_dict, flags_dict) tuple. `status_dict` is a dictionary of
             status key-value pairs. flags_dict is
@@ -230,6 +232,7 @@ class Eq(Block):
         stats['binary_point'] = self._BP
         stats['width'] = self._WIDTH
         stats['dither_enabled'] = self.dither_is_enabled_per_core()
+        stats['dither_seed'] = [self.get_dither_seed(core) for core in range(self.n_cores)]
         return stats, flags
 
     def initialize(self, read_only=False):
